@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="fr" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Atelier, assistants internes de Fibre & Terroir</title>
+    <meta name="description" content="Assistants internes de Fibre & Terroir : ressources humaines, commandes, informatique." />
+    <link rel="preload" href="fonts/hanken.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5" /><path d="m5 12 7-7 7 7" /></symbol>
+        <symbol id="i-stop" viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="2" /></symbol>
+        <symbol id="i-panel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M15 4v16" /></symbol>
+        <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16" /></symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14" /></symbol>
+        <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></symbol>
+        <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></symbol>
+        <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12" /></symbol>
+        <symbol id="i-ticket" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2 2 2 0 0 0 0 6 2 2 0 0 1-2 2H5a2 2 0 0 1-2-2 2 2 0 0 0 0-6z" /><path d="M13 7v10" /></symbol>
+      </defs>
+    </svg>
+
+    <div class="app" id="app" data-coulisses="closed">
+      <div class="scrim" id="scrim"></div>
+
+      <aside class="sidebar" aria-label="Navigation">
+        <div class="brand">
+          <h1>Atelier</h1>
+          <div class="sub">Fibre &amp; Terroir</div>
+        </div>
+
+        <div class="side-section">
+          <div class="side-label">Profil de démonstration</div>
+          <div class="profile-switch" id="profiles" role="group" aria-label="Choix du profil"></div>
+        </div>
+
+        <nav class="conversations" aria-label="Conversations récentes">
+          <button class="new-conv" id="new-conv">
+            <svg aria-hidden="true" width="16" height="16"><use href="#i-plus" /></svg>
+            Nouvelle conversation
+          </button>
+          <div class="side-label" style="margin-top: var(--sp-2)">Récentes</div>
+          <div id="conv-list"></div>
+        </nav>
+
+        <div class="side-foot">
+          <span style="font-size: 0.78rem; color: var(--muted)" id="role-note"></span>
+          <button class="icon-btn" id="theme-toggle" aria-label="Basculer le thème">
+            <svg aria-hidden="true"><use href="#i-moon" id="theme-icon" /></svg>
+          </button>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <button class="icon-btn drawer-btn" id="menu-btn" aria-label="Ouvrir le menu">
+            <svg aria-hidden="true"><use href="#i-menu" /></svg>
+          </button>
+          <span class="title">Conversation</span>
+          <span class="spacer"></span>
+          <span class="assistant-tag" id="assistant-tag" hidden><i></i><span></span></span>
+          <button class="icon-btn" id="coulisses-btn" aria-label="Afficher les coulisses" aria-pressed="false">
+            <svg aria-hidden="true"><use href="#i-panel" /></svg>
+          </button>
+        </header>
+
+        <div class="thread" id="thread" aria-live="polite">
+          <div id="thread-inner" class="thread-inner"></div>
+        </div>
+
+        <form class="composer" id="composer">
+          <div class="composer-inner">
+            <label for="input" class="visually-hidden" style="position: absolute; left: -9999px">Votre message</label>
+            <textarea id="input" rows="1" placeholder="Posez votre question sur les RH, les commandes ou l'informatique" autocomplete="off"></textarea>
+            <button class="send" id="send" type="submit" aria-label="Envoyer">
+              <svg aria-hidden="true"><use href="#i-send" /></svg>
+            </button>
+          </div>
+          <div class="hint">Entrée pour envoyer, Maj+Entrée pour un saut de ligne.</div>
+        </form>
+      </main>
+
+      <aside class="coulisses" id="coulisses" aria-label="Coulisses">
+        <div class="coulisses-head">
+          <h3>Coulisses</h3>
+          <button class="icon-btn" id="coulisses-close" aria-label="Fermer les coulisses">
+            <svg aria-hidden="true"><use href="#i-close" /></svg>
+          </button>
+        </div>
+        <div class="coulisses-body" id="coulisses-body">
+          <p class="cou-empty">Les détails techniques de la réponse en cours apparaissent ici : assistant choisi, outils appelés, passages utilisés, latence, jetons et coût estimé.</p>
+        </div>
+      </aside>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
