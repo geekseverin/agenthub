@@ -1,0 +1,8 @@
+nom: rh
+libelle: "Ressources humaines"
+description: "Conges, teletravail, notes de frais, reglement interieur, onboarding."
+prompt_systeme: config/prompts/rh.md
+outils: [solde_conges]
+base_documents: rh
+roles_autorises: [employe, sav, it_admin]
+refus_si_sans_source: true

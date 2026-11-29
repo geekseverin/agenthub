@@ -80,11 +80,11 @@ flowchart TB
 
 ```python
 class HubState(TypedDict):
-    messages: list[AnyMessage]        # historique de la conversation
-    user: UserContext                 # identifiant et rôle de l'utilisateur
+    messages: list[AnyMessage]  # historique de la conversation
+    user: UserContext  # identifiant et rôle de l'utilisateur
     route: Literal["rh", "commandes", "it", "refus"] | None
-    sources: list[Source]             # documents cités
-    flags: list[str]                  # alertes des gardes (injection, données personnelles)
+    sources: list[Source]  # documents cités
+    flags: list[str]  # alertes des gardes (injection, données personnelles)
     pending_approval: ApprovalRequest | None
 ```
 

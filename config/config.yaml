@@ -1,0 +1,60 @@
+# Configuration applicative d'AgentHub.
+# Aucune valeur sensible ici : les secrets viennent des variables d'environnement.
+
+app:
+  # Nom technique du depot : agenthub. Nom vu par l'employe :
+  product_name: "Atelier"
+  entreprise: "Fibre & Terroir"
+
+llm:
+  # Noms de modeles confirmes au demarrage par un appel models.list.
+  # Lancez 'make models' pour voir les identifiants reels avec votre cle.
+  generation_model: "gemini-3.8-flash"
+  embedding_model: "gemini-embedding-001"
+  # Dimension de sortie des embeddings. Doit correspondre a la colonne vectorielle.
+  embedding_dim: 1536
+  temperature: 0.2
+  max_output_tokens: 1024
+  request_timeout_s: 60
+  # Le juge d'evaluation doit differer du generateur (section 9).
+  judge_model: "gemini-3.7-flash"
+  # Estimation de cout affichee dans le panneau Coulisses. L'offre gratuite coute 0,
+  # ces tarifs estiment ce que couterait la meme requete en offre payante (EUR / million de jetons).
+  price_input_eur_per_mtok: 0.10
+  price_output_eur_per_mtok: 0.40
+  retry:
+    max_attempts: 6
+    initial_wait_s: 2.0
+    max_wait_s: 60.0
+
+rag:
+  chunk_max_chars: 1100
+  chunk_overlap_chars: 150
+  top_k: 5
+  # Sous ce score de similarite cosinus, l'assistant dit qu'il n'a pas trouve.
+  relevance_threshold: 0.58
+  # Seuil utilise avec le modele factice (embeddings par hachage, echelle plus basse).
+  fake_relevance_threshold: 0.30
+
+guards:
+  max_message_chars: 2000
+
+security:
+  rate_limit_per_minute: 30
+
+# Profils de demonstration. Les cles sont des jetons de demo, non secrets,
+# volontairement versionnes pour que la demo fonctionne sans configuration.
+# En production reelle, ils viendraient d'un fournisseur d'identite.
+demo_profiles:
+  - key: "demo-employe"
+    user_id: "emp-014"
+    nom: "Lucie Moreau"
+    role: "employe"
+  - key: "demo-sav"
+    user_id: "sav-002"
+    nom: "Karim Benali"
+    role: "sav"
+  - key: "demo-it"
+    user_id: "it-001"
+    nom: "Sophie Nguyen"
+    role: "it_admin"

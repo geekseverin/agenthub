@@ -1,0 +1,94 @@
+# Journal des decisions
+
+Format : contexte, decision, raison. Les ecarts avec `ARCHITECTURE.md` sont signales.
+
+## 2026-11-29 - Consolidation du document d'architecture
+- Contexte : deux fichiers coexistaient, `ARCHITECTURE.md` (racine, complet) et
+  `docs/archetecture.md` (doublon plus court, nom mal orthographie).
+- Decision : garder un seul fichier `docs/ARCHITECTURE.md` (section 12 du document le
+  designe comme source de verite), supprimer le doublon.
+- Raison : une seule source de verite evite les divergences.
+
+## 2026-11-29 - Environnement du Codespace
+- Contexte : Python 3.14 est le `python3` par defaut, mais plusieurs dependances
+  (mlflow, langgraph) ne garantissent pas 3.14. Docker et Docker Compose sont presents.
+  `GEMINI_API_KEY` n'est pas injecte dans le shell de build.
+- Decision : epingler Python 3.12 (`.python-version`, `requires-python`), lancer
+  PostgreSQL + pgvector via `docker-compose.yml`, et rendre l'application fonctionnelle
+  sans cle grace a un modele factice deterministe.
+- Raison : reproductibilite, et respect de la regle "aucun test ne depend de la cle
+  hors evaluation".
+
+## 2026-11-29 - Verification des API avant ecriture
+- Contexte : regle d'or, ne pas se fier a la memoire.
+- Versions resolues et verifiees par introspection : `langgraph` 1.2.24,
+  `langgraph-checkpoint` 4.3.2 (+ `langgraph-checkpoint-postgres`), `google-genai` 3.6.1,
+  `pgvector` 0.5.1, `fastapi` 0.165, `pydantic` 2.14, `mlflow-skinny` >= 2.18,
+  `psycopg` 3.3, `sqlalchemy` 2.1.
+- Points verifies dans le code installe :
+  - `genai.Client(api_key=...)`, `client.models.generate_content(model, contents, config=GenerateContentConfig(...))`,
+    `client.models.generate_content_stream(...)`, `client.models.embed_content(..., config=EmbedContentConfig(output_dimensionality=...))`,
+    `client.models.list()`. Sortie structuree via `response_mime_type="application/json"` + `response_schema`.
+  - LangGraph : `StateGraph`, `interrupt(value)`, `Command(resume=...)`,
+    flux par `app.astream(..., stream_mode=["custom","updates"])`, evenements custom
+    emis par `get_stream_writer()`, interruption visible sous la cle `__interrupt__`
+    et via `get_state().tasks[0].interrupts`. Checkpointer Postgres par
+    `AsyncPostgresSaver.from_conn_string(...)` + `.setup()`.
+
+## 2026-11-29 - Noms de modeles Gemini
+- Contexte : l'architecture cite `gemini-3.8-flash` et `gemini-embedding-2`. La
+  documentation en ligne, consultee le jour meme, est incoherente selon les pages
+  (3.6, 3.7, 3.8 Flash coexistent ; embeddings `gemini-embedding-001` stable ou
+  `gemini-embedding-2-preview`). La cle n'etant pas disponible au build, impossible de
+  lister les modeles reels.
+- Decision : rendre tous les noms de modeles configurables (`config/config.yaml`),
+  defaut generation `gemini-3.8-flash`, defaut embeddings `gemini-embedding-001`
+  (stable confirme), dimension de sortie configurable (`embedding_dim`, defaut 1536).
+  Ajouter `make models` (`agenthub.scripts.list_models`) pour lister les identifiants
+  reels avec la cle, et un controle au demarrage qui verifie que le modele repond.
+- Raison : les identifiants changent, il faut les confirmer au runtime, pas au build.
+- Ecart assume vs architecture : `gemini-embedding-001` au lieu de `gemini-embedding-2`,
+  le temps de confirmer le nom reel avec la cle. A ajuster dans `config.yaml` sans
+  toucher au code.
+
+## 2026-11-29 - MLflow allege et scoreurs maison
+- Contexte : `mlflow` complet tire de lourdes dependances (scikit-learn, flask).
+  L'API `mlflow.genai.evaluate` evolue vite.
+- Decision : utiliser `mlflow-skinny` pour le tracing et la journalisation des runs,
+  et implementer nos propres scoreurs (code + juge LLM) dans `evals/`.
+- Raison : installation legere sur 2 coeurs, controle total du juge et des mesures,
+  moins de surface d'API instable. L'observabilite MLflow degrade proprement si le
+  module de tracing n'est pas disponible.
+- Ecart assume vs architecture (section 9, "MLflow GenAI evaluate") : les scores sont
+  calcules par du code maison puis journalises dans MLflow, au lieu de passer par
+  `mlflow.genai.evaluate`.
+
+## 2026-11-29 - psycopg3 brut plutot que SQLAlchemy
+- Contexte : l'architecture (section 2, 13) cite SQLAlchemy pour l'acces aux donnees.
+  pgvector s'integre nativement a psycopg3, et le checkpointer LangGraph utilise deja
+  psycopg3.
+- Decision : un seul pilote, psycopg3, pour le magasin vectoriel, le depot SI et les
+  points de reprise du graphe. Les acces passent par les interfaces `DocumentStore` et
+  `SiRepository`, donc l'isolation voulue par l'architecture est respectee.
+- Raison : un seul pilote, support vectoriel direct, moins de couches. SQLAlchemy
+  reste ajoutable derriere les interfaces si besoin.
+- Ecart assume vs architecture : SQLAlchemy n'est pas utilise.
+
+## 2026-11-29 - Graphe synchrone et pont vers le SSE asynchrone
+- Contexte : le SDK google-genai est synchrone. Melanger streaming de tokens et
+  noeuds asynchrones est fragile.
+- Decision : noeuds, outils et appels modele synchrones ; checkpointer `PostgresSaver`
+  synchrone ; l'endpoint SSE lance `graph.stream(...)` dans un thread et relaie les
+  evenements vers un generateur asynchrone via une file. Tout le travail lourd reste
+  hors de la boucle asyncio.
+- Raison : simplicite et robustesse, pas de blocage de la boucle d'evenements.
+
+## 2026-11-29 - Streaming applicatif plutot que streaming de tokens LangChain
+- Contexte : l'architecture veut un flux de tokens. Nous appelons `google-genai`
+  directement, pas un modele LangChain, donc le mode `messages` de LangGraph ne capte
+  pas les tokens automatiquement.
+- Decision : les noeuds emettent des evenements (`route`, `token`, `source`,
+  `approval_required`) via `get_stream_writer()` et le mode de flux `custom`. L'API
+  relaie ces evenements en SSE.
+- Raison : vrai streaming de tokens, evenements structures, sans coupler le code a
+  LangChain.

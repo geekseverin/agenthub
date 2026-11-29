@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+*.egg-info/
+.coverage
+htmlcov/
+
+# Environnement
+.env
+.env.local
+
+# Donnees et artefacts d'execution
+mlruns/
+.cache/llm/
+data/index/
+*.log
+
+# Playwright
+tests/e2e/.auth/
+test-results/
+playwright-report/
+node_modules/
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/settings.json

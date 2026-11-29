@@ -1,2 +1,1 @@
-# agenthub
-Hub d'assistants IA avec routeur et évaluation
+ARCHITECTURE.md

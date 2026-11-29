@@ -1,0 +1,8 @@
+nom: commandes
+libelle: "Commandes"
+description: "Suivi des commandes clients, statut et dates de livraison."
+prompt_systeme: config/prompts/commandes.md
+outils: [statut_commande]
+base_documents: null
+roles_autorises: [sav, it_admin]
+refus_si_sans_source: false

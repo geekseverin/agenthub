@@ -1,0 +1,8 @@
+nom: it
+libelle: "Support informatique"
+description: "Acces, VPN, mots de passe, materiel, creation de tickets."
+prompt_systeme: config/prompts/it.md
+outils: [rechercher_ticket, creer_ticket]
+base_documents: it
+roles_autorises: [employe, sav, it_admin]
+refus_si_sans_source: false
