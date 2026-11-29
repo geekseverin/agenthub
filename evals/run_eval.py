@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from time import perf_counter
+from uuid import uuid4
 
 from agenthub.assembly import build_context
 from agenthub.config import get_config, get_settings
@@ -118,11 +119,13 @@ def run(cases: list[Case], subset: str) -> Outcome:
     engine = Engine(context.graph)
     judge = _build_judge(fake)
 
+    # Fil unique par exécution : rejouer l'évaluation ne cumule pas l'état persistant.
+    token = uuid4().hex[:8]
     rows: list[Row] = []
     try:
         for case in cases:
             start = perf_counter()
-            result = engine.run(_user(case), case.question, f"eval-{case.id}")
+            result = engine.run(_user(case), case.question, f"eval-{case.id}-{token}")
             latency = perf_counter() - start
             rows.append(
                 Row(

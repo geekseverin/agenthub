@@ -6,6 +6,8 @@ Ce document décrit l'architecture cible. Il est écrit avant le code et sera te
 
 Date de rédaction : 29 novembre 2026. Révision le même jour après comparaison avec les alternatives : la base vectorielle et les données passent sur PostgreSQL (section 13).
 
+État d'implémentation (29 novembre 2026) : les étapes 0 à 6 sont réalisées (fondations, RAG, routeur et assistants, garde-fous et validation humaine, évaluation chiffrée, interface, image Docker et guide de déploiement). L'étape 7 (serveur MCP) reste optionnelle. Les écarts assumés par rapport à cette architecture cible sont consignés dans `docs/decisions.md` : notamment psycopg3 à la place de SQLAlchemy, scoreurs d'évaluation maison journalisés dans MLflow plutôt que `mlflow.genai.evaluate`, graphe synchrone relié au SSE par un pont, et `gemini-embedding-001` par défaut (le nom réel du modèle d'embeddings se confirme au runtime via `make models`).
+
 ---
 
 ## 1. Objectifs et périmètre

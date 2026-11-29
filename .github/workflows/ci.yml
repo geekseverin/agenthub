@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  UV_LINK_MODE: copy
+  MLFLOW_DISABLE_AGENT_HINT: "1"
+
+jobs:
+  qualite:
+    name: Qualité et tests unitaires
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen
+      - name: Lint (ruff)
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Types (mypy)
+        run: uv run mypy src evals
+      - name: Analyse de secrets
+        run: |
+          uv run detect-secrets scan --baseline .secrets.baseline
+          git diff --exit-code .secrets.baseline \
+            || (echo "Nouveaux secrets potentiels détectés, revoyez .secrets.baseline" && exit 1)
+      - name: Tests unitaires (modèle factice, sans réseau)
+        env:
+          AGENTHUB_BACKEND: memory
+          AGENTHUB_LLM_MODE: fake
+        run: uv run pytest -m "not integration and not e2e and not live_llm"
+
+  integration:
+    name: Tests d'intégration (PostgreSQL + pgvector)
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: agenthub
+          POSTGRES_PASSWORD: agenthub
+          POSTGRES_DB: agenthub
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U agenthub" --health-interval 3s
+          --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://agenthub:agenthub@localhost:5432/agenthub
+      AGENTHUB_LLM_MODE: fake
+      AGENTHUB_BACKEND: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen
+      - run: uv run pytest -m integration
+
+  eval-smoke:
+    name: Évaluation smoke (si la clé est disponible)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen
+      - name: Évaluation smoke (15 cas)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          AGENTHUB_BACKEND: memory
+          AGENTHUB_LLM_MODE: auto
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "GEMINI_API_KEY absent : évaluation smoke ignorée proprement."
+            exit 0
+          fi
+          uv run python -m evals.run_eval --smoke
+
+  docker:
+    name: Construction de l'image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construire l'image
+        run: docker build -t agenthub:ci .
+      - name: Vérifier le démarrage (backend mémoire, modèle factice)
+        run: |
+          docker run -d --name ah -p 8000:8000 \
+            -e AGENTHUB_BACKEND=memory -e AGENTHUB_LLM_MODE=fake agenthub:ci
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8000/health; then echo " OK"; exit 0; fi
+            sleep 2
+          done
+          echo "le conteneur n'a pas répondu"; docker logs ah; exit 1

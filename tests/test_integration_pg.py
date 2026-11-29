@@ -6,6 +6,7 @@ si aucune base n'est joignable.
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Iterator
 
 import pytest
@@ -51,7 +52,7 @@ def pg_context() -> Iterator[AppContext]:
 def test_rag_sur_pgvector(pg_context: AppContext) -> None:
     eng = Engine(pg_context.graph)
     user = UserContext(user_id="emp-014", nom="Lucie Moreau", role="employe")
-    r = eng.run(user, "combien de jours de teletravail par semaine", "it-rh")
+    r = eng.run(user, "combien de jours de teletravail par semaine", f"it-rh-{uuid.uuid4()}")
     assert r.route == "rh"
     assert r.sources
 
@@ -59,9 +60,10 @@ def test_rag_sur_pgvector(pg_context: AppContext) -> None:
 def test_validation_humaine_persistee(pg_context: AppContext) -> None:
     eng = Engine(pg_context.graph)
     user = UserContext(user_id="it-001", nom="Sophie Nguyen", role="it_admin")
-    r = eng.run(user, "mon vpn ne fonctionne plus, je suis bloque", "it-ticket")
+    thread = f"it-ticket-{uuid.uuid4()}"
+    r = eng.run(user, "mon vpn ne fonctionne plus, je suis bloque", thread)
     assert r.pending_approval is not None
-    events = list(eng.resume_turn({"approved": True}, "it-ticket"))
+    events = list(eng.resume_turn({"approved": True}, thread))
     tools = [e for e in events if e.get("type") == "tool"]
     assert tools and "TK-" in tools[0]["value"]["resume"]
 
@@ -69,6 +71,6 @@ def test_validation_humaine_persistee(pg_context: AppContext) -> None:
 def test_commande_lecture_sav(pg_context: AppContext) -> None:
     eng = Engine(pg_context.graph)
     user = UserContext(user_id="sav-002", nom="Karim Benali", role="sav")
-    r = eng.run(user, "ou en est la commande 4521", "it-cmd")
+    r = eng.run(user, "ou en est la commande 4521", f"it-cmd-{uuid.uuid4()}")
     assert r.route == "commandes"
     assert [t.nom for t in r.tool_log] == ["statut_commande"]

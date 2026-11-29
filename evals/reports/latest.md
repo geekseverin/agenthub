@@ -1,6 +1,6 @@
 # Rapport d'evaluation
 
-- Date : 2026-11-29 16:15 UTC
+- Date : 2026-11-29 16:26 UTC
 - Mode : modele factice (deterministe, hors ligne)
 - Sous-ensemble : complet (60 cas)
 - Modele de generation : `gemini-3.8-flash`
