@@ -65,6 +65,21 @@ jobs:
       - run: uv sync --frozen
       - run: uv run pytest -m integration
 
+  navigateur:
+    name: Tests de navigateur (Playwright)
+    runs-on: ubuntu-latest
+    env:
+      AGENTHUB_BACKEND: memory
+      AGENTHUB_LLM_MODE: fake
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen
+      - run: uv run playwright install --with-deps chromium
+      - run: uv run pytest -m e2e
+
   eval-smoke:
     name: Évaluation smoke (si la clé est disponible)
     runs-on: ubuntu-latest
