@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     llm_mode: Literal["auto", "fake", "real"] = Field(default="auto", alias="AGENTHUB_LLM_MODE")
     backend: Literal["postgres", "memory"] = Field(default="postgres", alias="AGENTHUB_BACKEND")
     log_level: str = Field(default="info", alias="AGENTHUB_LOG_LEVEL")
-    mlflow_tracking_uri: str = Field(default="file:./mlruns", alias="MLFLOW_TRACKING_URI")
+    mlflow_tracking_uri: str = Field(default="sqlite:///mlflow.db", alias="MLFLOW_TRACKING_URI")
 
     @property
     def use_fake_llm(self) -> bool:

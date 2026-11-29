@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
-from typing import TypeVar
+from typing import Any, TypeVar, cast
 
 from google import genai
 from google.genai import types
@@ -151,7 +151,7 @@ class GeminiClient(LLMClient):
         @self._retry()
         def _call() -> types.EmbedContentResponse:
             return self._client.models.embed_content(
-                model=self.embedding_model, contents=texts, config=config
+                model=self.embedding_model, contents=cast(Any, texts), config=config
             )
 
         try:

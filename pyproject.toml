@@ -23,7 +23,7 @@ dependencies = [
     "httpx>=0.28",
     "tenacity>=9.0",
     "structlog>=24.4",
-    "mlflow-skinny>=2.18",
+    "mlflow>=2.18",
 ]
 
 [project.scripts]

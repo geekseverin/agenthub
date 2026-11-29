@@ -86,8 +86,8 @@ def make_assistant_node(
         tool_log: list[ToolInvocation] = []
         sources = []
 
-        def record(nom: str, res: ToolResult) -> None:
-            inv = ToolInvocation(nom=nom, ok=res.ok, resume=res.message)
+        def record(nom: str, res: ToolResult, args: dict[str, object] | None = None) -> None:
+            inv = ToolInvocation(nom=nom, arguments=args or {}, ok=res.ok, resume=res.message)
             tool_log.append(inv)
             writer(tool_event(inv))
             tool_blocks.append(res.message)
@@ -101,7 +101,7 @@ def make_assistant_node(
                 )
                 return {"answer": answer, "sources": [], "assistant": cfg.libelle, "usage": usage}
             res = _call_tool(registry, "statut_commande", ctx, numero_commande=m.group(0))
-            record("statut_commande", res)
+            record("statut_commande", res, {"numero_commande": m.group(0)})
 
         elif name == "it":
             intent = _it_intent(question)
