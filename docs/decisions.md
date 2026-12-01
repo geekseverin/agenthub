@@ -92,3 +92,38 @@ Format : contexte, decision, raison. Les ecarts avec `ARCHITECTURE.md` sont sign
   relaie ces evenements en SSE.
 - Raison : vrai streaming de tokens, evenements structures, sans coupler le code a
   LangChain.
+
+## 2026-12-01 - Modeles "lite" plutot que "flash" complets, OpenRouter ecarte
+- Contexte : avec la vraie cle Gemini enfin chargee (voir decision suivante), premiere
+  verification reelle des modeles configures (`gemini-3.6-flash` pour la generation,
+  `gemini-3.7-flash` pour le juge). Les trois versions Flash completes testees
+  (3.6, 3.7, 3.8) renvoient toutes une erreur 503 "forte demande" au 1er decembre 2026.
+  La question d'utiliser OpenRouter comme fournisseur alternatif a ete posee pour
+  accelerer les reponses.
+- Decision : rester sur l'API Gemini directe, mais basculer sur des variantes "-lite" :
+  `gemini-3.5-flash-lite` pour la generation (confirme a 0,49 s), `gemini-3.1-flash-lite`
+  pour le juge (confirme a 1,71 s, modele different du generateur). Un tour complet
+  mesure (routeur + RAG + generation) prend 1,63 s. `gemini-2.5-flash-lite` est
+  deprecie (404) et `gemini-omni-flash-preview` a un quota gratuit nul (429).
+- Raison : OpenRouter ajoute un saut reseau vers le fournisseur reel et ses modeles
+  gratuits sont generalement plus mis en file d'attente que l'API directe de Google ;
+  ce n'aurait pas resolu une saturation du cote du modele lui-meme. Le vrai probleme
+  etait la charge temporaire sur les modeles Flash complets, pas le fournisseur : les
+  variantes lite, plus petites et moins demandees, repondent normalement.
+- Ecart assume vs architecture : `gemini-3.5-flash-lite` et `gemini-3.1-flash-lite` au
+  lieu de `gemini-3.8-flash` / `gemini-3.7-flash`. A reverifier avec `make models` si
+  la demande sur les modeles complets redevient normale ; ce sont des variantes plus
+  legeres, donc une qualite de reponse probablement un peu inferieure sur des cas
+  complexes, a surveiller dans `make eval`.
+
+## 2026-12-01 - Variable Codespaces vide qui masquait la cle dans .env
+- Contexte : `GEMINI_API_KEY` etait bien renseignee dans `.env`, mais `make models`
+  et l'application la traitaient comme absente. Diagnostic : GitHub Codespaces injecte
+  `GEMINI_API_KEY=""` (chaine vide) dans l'environnement du shell quand le secret
+  Codespaces correspondant n'est pas configure ou est vide. `pydantic-settings` lit
+  l'environnement du systeme avant le fichier `.env`, et une cle presente meme vide y
+  est prioritaire par defaut (`env_ignore_empty=False`).
+- Decision : `env_ignore_empty=True` dans `Settings.model_config`, pour qu'une
+  variable d'environnement vide laisse la main au fichier `.env`.
+- Raison : `.env` est le mecanisme documente pour le developpement local (section 3),
+  il doit pouvoir fournir la cle meme quand Codespaces exporte une variable vide.

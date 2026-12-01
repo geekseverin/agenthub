@@ -22,7 +22,13 @@ class Settings(BaseSettings):
     """Parametres sensibles ou lies a l'environnement d'execution."""
 
     model_config = SettingsConfigDict(
-        env_prefix="", env_file=".env", extra="ignore", populate_by_name=True
+        env_prefix="",
+        env_file=".env",
+        extra="ignore",
+        populate_by_name=True,
+        # GitHub Codespaces injecte parfois une variable vide pour un secret non
+        # configure : sans ceci, cette valeur vide masquerait celle de .env.
+        env_ignore_empty=True,
     )
 
     gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY")
