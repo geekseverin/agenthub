@@ -105,16 +105,18 @@ def _build_judge(fake: bool) -> LLMClient:
             config.llm.judge_model, config.llm.embedding_model, config.llm.embedding_dim
         )
     from agenthub.llm.cache import CachingLLMClient
-    from agenthub.llm.gemini import GeminiClient
+    from agenthub.llm.factory import build_real_client
 
+    settings = get_settings()
     judge_cfg = config.llm.model_copy(update={"generation_model": config.llm.judge_model})
-    return CachingLLMClient(GeminiClient(get_settings().gemini_api_key, judge_cfg))
+    api_key = settings.api_key_for(config.llm.provider)
+    return CachingLLMClient(build_real_client(api_key, judge_cfg))
 
 
 def run(cases: list[Case], subset: str) -> Outcome:
     settings = get_settings()
     config = get_config()
-    fake = settings.use_fake_llm
+    fake = settings.is_fake(config.llm.provider)
     context = build_context(settings, config, cache_llm=True)
     engine = Engine(context.graph)
     judge = _build_judge(fake)

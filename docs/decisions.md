@@ -127,3 +127,32 @@ Format : contexte, decision, raison. Les ecarts avec `ARCHITECTURE.md` sont sign
   variable d'environnement vide laisse la main au fichier `.env`.
 - Raison : `.env` est le mecanisme documente pour le developpement local (section 3),
   il doit pouvoir fournir la cle meme quand Codespaces exporte une variable vide.
+
+## 2026-12-03 - Fournisseur de modele configurable, bascule sur OpenAI GPT
+- Contexte : l'utilisateur dispose desormais d'une cle OpenAI et demande a l'utiliser
+  a la place de Gemini. L'architecture (section 13) avait choisi Gemini pour l'offre
+  gratuite ; ce choix n'est plus celui de l'utilisateur.
+- Decision : generaliser la couche modele plutot que remplacer Gemini. Ajout de
+  `src/agenthub/llm/openai_client.py` (`OpenAIClient`), implementant la meme
+  interface `LLMClient` que `GeminiClient` (verifie sur le SDK `openai` 3.63.0 reellement
+  installe : `chat.completions.create` pour generer et diffuser, `chat.completions.parse`
+  pour la sortie structuree avec `response_format=<classe Pydantic>`, `embeddings.create`
+  avec le parametre `dimensions`, `models.list` pour l'inventaire). `config/config.yaml`
+  gagne un champ `llm.provider` (`openai` ou `gemini`) qui selectionne le client dans
+  `llm/factory.py`. `Settings` porte desormais `openai_api_key` en plus de
+  `gemini_api_key`, avec `Settings.api_key_for(provider)` et `Settings.is_fake(provider)`
+  qui remplacent l'ancienne propriete `use_fake_llm` liee a Gemini seul.
+- Raison : l'isolation deja en place (section 13, "le code metier ne depend pas du
+  cadre d'agents") s'applique aussi au fournisseur de modele : changer de fournisseur
+  reste un ajout local (`llm/openai_client.py` + une ligne de configuration), sans
+  toucher au routeur, aux assistants, au RAG ni a l'evaluation. Garder le client Gemini
+  plutot que le supprimer permet de revenir en arriere par un simple changement de
+  `llm.provider`, sans perte de code deja teste.
+- Ecart assume vs architecture : le fournisseur par defaut n'est plus Gemini mais
+  OpenAI (`config/config.yaml`, `llm.provider: "openai"`). Cela change aussi la
+  contrainte de cout zero de la section 1 : l'offre OpenAI est payante a l'usage, sans
+  equivalent de l'offre gratuite Gemini. Les noms de modeles OpenAI places dans
+  `config.yaml` (`gpt-4.1-mini`, `text-embedding-3-small`, `gpt-4o-mini` pour le juge)
+  sont des choix raisonnables mais non verifies avec une vraie cle au moment de l'ecriture
+  de cette decision ; a confirmer avec `make models` des que `OPENAI_API_KEY` est
+  renseignee dans `.env`, en suivant la meme regle d'or que pour Gemini.

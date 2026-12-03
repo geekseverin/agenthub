@@ -73,7 +73,7 @@ def build_context(settings: Settings, config: AppConfig, *, cache_llm: bool = Fa
     prompts = _load_prompts(assistants)
     threshold = (
         config.rag.fake_relevance_threshold
-        if settings.use_fake_llm
+        if settings.is_fake(config.llm.provider)
         else config.rag.relevance_threshold
     )
     closers: list[Any] = []
@@ -119,7 +119,12 @@ def build_context(settings: Settings, config: AppConfig, *, cache_llm: bool = Fa
         max_chars=config.guards.max_message_chars,
         checkpointer=checkpointer,
     )
-    log.info("contexte_pret", backend=settings.backend, fake=settings.use_fake_llm)
+    log.info(
+        "contexte_pret",
+        backend=settings.backend,
+        provider=config.llm.provider,
+        fake=settings.is_fake(config.llm.provider),
+    )
     return AppContext(
         settings=settings,
         config=config,

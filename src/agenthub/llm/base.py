@@ -10,6 +10,10 @@ from pydantic import BaseModel
 from agenthub.domain import Usage
 
 
+class LLMError(RuntimeError):
+    """Erreur claire remontee a l'appelant quand un fournisseur de modele echoue."""
+
+
 class LLMResult(BaseModel):
     """Resultat d'une generation non streamee."""
 

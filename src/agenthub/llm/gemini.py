@@ -12,7 +12,7 @@ from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponen
 
 from agenthub.config import LLMConfig
 from agenthub.domain import Usage
-from agenthub.llm.base import LLMClient, LLMResult
+from agenthub.llm.base import LLMClient, LLMError, LLMResult
 from agenthub.llm.cost import make_usage
 from agenthub.logging_setup import get_logger
 
@@ -32,8 +32,8 @@ def _is_retryable(exc: BaseException) -> bool:
     return name in {"ServerError", "APIError"} and "ClientError" not in name
 
 
-class GeminiError(RuntimeError):
-    """Erreur claire remontee a l'appelant quand le modele echoue."""
+class GeminiError(LLMError):
+    """Erreur claire remontee a l'appelant quand le modele Gemini echoue."""
 
 
 class GeminiClient(LLMClient):

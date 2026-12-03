@@ -7,25 +7,25 @@ app:
   entreprise: "Fibre & Terroir"
 
 llm:
-  # Noms de modeles confirmes au demarrage par un appel models.list.
-  # Lancez 'make models' pour voir les identifiants reels avec votre cle.
-  # Les modeles "flash" complets (3.6, 3.7, 3.8) renvoient une erreur 503 "forte
-  # demande" au 1er decembre 2026 : verifie avec la vraie cle. Les variantes "-lite"
-  # repondent normalement et bien plus vite (0,5 a 1,7 s contre des echecs 503).
-  generation_model: "gemini-3.5-flash-lite"
-  embedding_model: "gemini-embedding-001"
+  # Fournisseur du modele : "openai" ou "gemini". Chaque fournisseur a son propre
+  # client (src/agenthub/llm/), choisi par la fabrique (llm/factory.py). Changer de
+  # fournisseur ne touche a rien d'autre dans le code.
+  provider: "openai"
+  # Noms de modeles a CONFIRMER avec 'make models' une fois OPENAI_API_KEY renseignee
+  # dans .env : non verifies avec une vraie cle au moment de l'ecriture.
+  generation_model: "gpt-4.1-mini"
+  embedding_model: "text-embedding-3-small"
   # Dimension de sortie des embeddings. Doit correspondre a la colonne vectorielle.
   embedding_dim: 1536
   temperature: 0.2
   max_output_tokens: 1024
   request_timeout_s: 60
-  # Le juge d'evaluation doit differer du generateur (section 9). Autre variante
-  # "-lite", disponible et rapide elle aussi au moment de la verification.
-  judge_model: "gemini-3.1-flash-lite"
-  # Estimation de cout affichee dans le panneau Coulisses. L'offre gratuite coute 0,
-  # ces tarifs estiment ce que couterait la meme requete en offre payante (EUR / million de jetons).
-  price_input_eur_per_mtok: 0.10
-  price_output_eur_per_mtok: 0.40
+  # Le juge d'evaluation doit differer du generateur (section 9).
+  judge_model: "gpt-4o-mini"
+  # Estimation de cout affichee dans le panneau Coulisses (EUR / million de jetons).
+  # A ajuster selon le tarif reel du modele retenu.
+  price_input_eur_per_mtok: 0.14
+  price_output_eur_per_mtok: 0.55
   retry:
     max_attempts: 6
     initial_wait_s: 2.0

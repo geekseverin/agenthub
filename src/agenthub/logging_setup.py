@@ -12,7 +12,15 @@ from structlog.typing import EventDict, WrappedLogger
 # Motifs grossiers de donnees sensibles a masquer dans les journaux.
 _EMAIL = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}")
 _PHONE = re.compile(r"(?:(?:\+33|0)\s?[1-9])(?:[\s.-]?\d{2}){4}")
-_SECRET_KEYS = {"gemini_api_key", "api_key", "authorization", "x-api-key", "password", "key"}
+_SECRET_KEYS = {
+    "gemini_api_key",
+    "openai_api_key",
+    "api_key",
+    "authorization",
+    "x-api-key",
+    "password",
+    "key",
+}
 
 
 def _redact(_logger: WrappedLogger, _name: str, event: EventDict) -> EventDict:

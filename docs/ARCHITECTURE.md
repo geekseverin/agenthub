@@ -6,7 +6,9 @@ Ce document décrit l'architecture cible. Il est écrit avant le code et sera te
 
 Date de rédaction : 29 novembre 2026. Révision le même jour après comparaison avec les alternatives : la base vectorielle et les données passent sur PostgreSQL (section 13).
 
-État d'implémentation (29 novembre 2026) : les étapes 0 à 6 sont réalisées (fondations, RAG, routeur et assistants, garde-fous et validation humaine, évaluation chiffrée, interface, image Docker et guide de déploiement). L'étape 7 (serveur MCP) reste optionnelle. Les écarts assumés par rapport à cette architecture cible sont consignés dans `docs/decisions.md` : notamment psycopg3 à la place de SQLAlchemy, scoreurs d'évaluation maison journalisés dans MLflow plutôt que `mlflow.genai.evaluate`, graphe synchrone relié au SSE par un pont, et `gemini-embedding-001` par défaut (le nom réel du modèle d'embeddings se confirme au runtime via `make models`).
+État d'implémentation (29 novembre 2026) : les étapes 0 à 6 sont réalisées (fondations, RAG, routeur et assistants, garde-fous et validation humaine, évaluation chiffrée, interface, image Docker et guide de déploiement). L'étape 7 (serveur MCP) reste optionnelle. Les écarts assumés par rapport à cette architecture cible sont consignés dans `docs/decisions.md` : notamment psycopg3 à la place de SQLAlchemy, scoreurs d'évaluation maison journalisés dans MLflow plutôt que `mlflow.genai.evaluate`, graphe synchrone relié au SSE par un pont.
+
+Mise à jour du 3 décembre 2026 : le fournisseur de modèle devient configurable (`llm.provider` dans `config.yaml`, valeurs `openai` ou `gemini`), chacun derrière un client dédié implémentant la même interface `LLMClient`. Le fournisseur par défaut passe à **OpenAI** (clé fournie par l'utilisateur), Gemini restant pleinement supporté. Voir `docs/decisions.md` pour le detail et les chiffres mesurés. Cela modifie la contrainte de coût zéro de la section 1 : l'offre OpenAI n'a pas d'offre gratuite équivalente à celle de Gemini, un budget ou un plafond de dépense doit être surveillé par l'utilisateur.
 
 ---
 
@@ -27,7 +29,9 @@ Date de rédaction : 29 novembre 2026. Révision le même jour après comparaiso
 
 ### Contraintes de départ
 * Développement dans GitHub Codespaces (2 cœurs), sans machine locale.
-* Coût cible : zéro. Modèle Gemini en offre gratuite, hébergement gratuit.
+* Coût cible : zéro a l'origine (modèle Gemini en offre gratuite, hébergement gratuit).
+  Depuis la mise à jour du 3 décembre 2026, le fournisseur par défaut est OpenAI, dont
+  l'offre est payante a l'usage : voir `docs/decisions.md` pour l'arbitrage.
 * Les données envoyées au modèle en offre gratuite peuvent servir à Google pour améliorer ses produits : seules des données fictives y passent.
 
 ---
@@ -52,7 +56,7 @@ flowchart TB
 | Interface | Chat, affichage des sources, file d'approbation | HTML et JavaScript servis par FastAPI |
 | API | Authentification, limites de débit, streaming, contrats d'échange | FastAPI, Pydantic v2 |
 | Orchestration | Graphe d'états : gardes, routeur, assistants, validation humaine | LangGraph |
-| Connaissances | Recherche dans les documents avec citations | PostgreSQL avec pgvector, Gemini Embedding 2 |
+| Connaissances | Recherche dans les documents avec citations | PostgreSQL avec pgvector, embeddings du fournisseur configure (OpenAI par defaut, Gemini possible) |
 | Outils métier | Lecture de commandes, création de tickets, solde de congés | Python (adaptateur MCP en option) |
 | Données | Commandes, tickets, employés (fictifs), état des conversations | PostgreSQL via SQLAlchemy |
 | Observabilité | Traces, latence, coût par requête | MLflow Tracing |
@@ -114,7 +118,7 @@ class HubState(TypedDict):
 ### Pipeline d'indexation (hors ligne)
 1. Documents sources : une dizaine de fichiers fictifs (règlement intérieur, congés, télétravail, notes de frais, sécurité informatique), au format Markdown et PDF.
 2. Découpage par sections avec chevauchement, en conservant le titre et le numéro de page.
-3. Calcul des embeddings avec `gemini-embedding-2` (disponible en version stable, dimension de sortie réglable à vérifier à l'installation).
+3. Calcul des embeddings avec le modele d'embeddings du fournisseur configure (`text-embedding-3-small` pour OpenAI par defaut, `gemini-embedding-001` ou `-2` pour Gemini), dimension de sortie réglable a confirmer via `make models`.
 4. Stockage dans PostgreSQL avec l'extension pgvector, avec les métadonnées : document, section, page. À cette taille (quelques centaines de passages), une recherche exacte suffit : aucun index n'est nécessaire au départ.
 
 ### Pipeline de requête
@@ -159,7 +163,7 @@ Chaque assistant est défini par un fichier YAML, sans modifier le code :
 ```yaml
 nom: rh
 description: Questions sur les congés, le télétravail et le règlement intérieur.
-modele: gemini-3.8-flash
+modele: gpt-4.1-mini
 temperature: 0.2
 prompt_systeme: prompts/rh.md
 outils: [solde_conges]
@@ -168,7 +172,7 @@ roles_autorises: [employe, sav, it_admin]
 refus_si_sans_source: true
 ```
 
-Les noms de modèles ne vivent que dans ces fichiers et dans `config.yaml`. Les modèles changent vite (versions observées le 29 novembre 2026 : `gemini-3.8-flash`, recommandé pour les nouveaux projets en offre gratuite). Un test de démarrage vérifie que le modèle configuré répond, pour détecter un retrait.
+Les noms de modèles ne vivent que dans `config.yaml` (`llm.generation_model`, `llm.embedding_model`, `llm.judge_model`), jamais dans le code. Le fournisseur (`llm.provider`) choisit le client reel instancie par la fabrique. Les modèles changent vite : `make models` liste les identifiants reellement disponibles avec la cle du fournisseur configure, a lancer avant toute mise a jour de `config.yaml`.
 
 ---
 
@@ -266,7 +270,7 @@ Ces chiffres sont des objectifs fixés avant la mesure, pas des résultats. Les 
 
 ### Environnement de développement
 * GitHub Codespaces avec un dossier `.devcontainer` : Python 3.12, gestionnaire de dépendances `uv`, extensions VS Code, port 8000 redirigé, et un service PostgreSQL avec pgvector lancé par `docker-compose.yml`.
-* Variables sensibles dans les secrets Codespaces (clé Gemini).
+* Variables sensibles dans les secrets Codespaces (clé du fournisseur de modele configure : `OPENAI_API_KEY` ou `GEMINI_API_KEY`).
 
 ### Chaîne de livraison (GitHub Actions)
 1. Qualité : `ruff` (style), `mypy` ou `pyright` (types), `pytest`.
@@ -319,7 +323,7 @@ agenthub/
 | Sujet | Choix | Alternatives étudiées | Raison |
 |---|---|---|---|
 | Orchestration | LangGraph | Google ADK 2.0, PydanticAI, OpenAI Agents SDK, CrewAI | Contrôle précis du flux, état persistant, interruption pour la validation humaine, cité dans plusieurs offres consultées. Google ADK 2.0 est une vraie alternative pour Gemini (workflows en graphe, pauses humaines) et reste un candidat pour un second projet |
-| Modèle | Gemini Flash (offre gratuite) | Modèles open source locaux | Aucun coût ni matériel, bonne qualité pour le français |
+| Modèle | OpenAI GPT (depuis le 3 decembre 2026), Gemini Flash en alternative | Modèles open source locaux | Interface `LLMClient` commune aux deux fournisseurs ; voir `docs/decisions.md` pour l'arbitrage et les chiffres mesures lors du choix initial de Gemini (offre gratuite) puis du passage a OpenAI (cle fournie par l'utilisateur) |
 | Base vectorielle | pgvector (PostgreSQL) | Chroma, Qdrant | Recommandation la plus courante pour un nouveau projet quand on a déjà Postgres. Chroma est décrit comme un outil de prototypage, Qdrant comme le choix si le volume ou la charge grandit |
 | Données SI et état des conversations | PostgreSQL | SQLite | Une seule base pour les données, les vecteurs et les points de reprise du graphe, comme en entreprise |
 | Suivi et évaluation | MLflow | Langfuse, Ragas, DeepEval, promptfoo | Un seul outil pour traces et évaluations, léger à héberger. Ragas et DeepEval restent branchables comme scoreurs |
@@ -328,7 +332,7 @@ agenthub/
 
 Règle d'isolation : le code métier (outils, RAG, gardes, évaluation) ne dépend pas du cadre d'agents. Seul le dossier `graph/` connaît LangGraph, et l'accès aux données passe par des interfaces (`DocumentStore`, `SiRepository`). Changer de cadre ou de base devient une réécriture locale, pas une refonte.
 
-Versions observées le 29 novembre 2026, à épingler à l'installation : `langgraph` 1.2.24, `google-adk` 2.15.1 (pour comparaison), spécification MCP 2026-07-28, `gemini-3.8-flash`, `gemini-embedding-2`. Les cadres d'agents évoluent chaque semaine : on fige les versions dans `pyproject.toml` et on lit les notes de version avant toute mise à jour.
+Versions observées le 29 novembre 2026, à épingler à l'installation : `langgraph` 1.2.24, `google-adk` 2.15.1 (pour comparaison), spécification MCP 2026-07-28. SDK modele : `openai` 3.63.0 (fournisseur par defaut depuis le 3 decembre 2026) et `google-genai` (Gemini, alternative). Les cadres d'agents évoluent chaque semaine : on fige les versions dans `pyproject.toml` et on lit les notes de version avant toute mise à jour.
 
 ---
 

@@ -16,6 +16,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Role = Literal["employe", "sav", "it_admin"]
 Route = Literal["rh", "commandes", "it", "refus"]
+Provider = Literal["gemini", "openai"]
 
 
 class Settings(BaseSettings):
@@ -32,6 +33,7 @@ class Settings(BaseSettings):
     )
 
     gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY")
+    openai_api_key: str = Field(default="", alias="OPENAI_API_KEY")
     database_url: str = Field(
         default="postgresql://agenthub:agenthub@localhost:5432/agenthub",
         alias="DATABASE_URL",
@@ -42,14 +44,17 @@ class Settings(BaseSettings):
     log_level: str = Field(default="info", alias="AGENTHUB_LOG_LEVEL")
     mlflow_tracking_uri: str = Field(default="sqlite:///mlflow.db", alias="MLFLOW_TRACKING_URI")
 
-    @property
-    def use_fake_llm(self) -> bool:
-        """Vrai si l'application doit utiliser le modele factice."""
+    def api_key_for(self, provider: Provider) -> str:
+        """Cle d'API du fournisseur configure."""
+        return {"gemini": self.gemini_api_key, "openai": self.openai_api_key}[provider]
+
+    def is_fake(self, provider: Provider) -> bool:
+        """Vrai si l'application doit utiliser le modele factice pour ce fournisseur."""
         if self.llm_mode == "fake":
             return True
         if self.llm_mode == "real":
             return False
-        return not self.gemini_api_key
+        return not self.api_key_for(provider)
 
 
 class RetryConfig(BaseModel):
@@ -59,6 +64,7 @@ class RetryConfig(BaseModel):
 
 
 class LLMConfig(BaseModel):
+    provider: Provider = "gemini"
     generation_model: str
     embedding_model: str
     embedding_dim: int = Field(gt=0)
