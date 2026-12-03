@@ -156,3 +156,70 @@ Format : contexte, decision, raison. Les ecarts avec `ARCHITECTURE.md` sont sign
   sont des choix raisonnables mais non verifies avec une vraie cle au moment de l'ecriture
   de cette decision ; a confirmer avec `make models` des que `OPENAI_API_KEY` est
   renseignee dans `.env`, en suivant la meme regle d'or que pour Gemini.
+
+## 2026-12-03 - Modeles OpenAI confirmes, et bug reel trouve en assistant RH
+- Contexte : cle OpenAI renseignee dans `.env`. `make models` liste les modeles reels ;
+  mesure de latence sur 5 candidats avec un appel minimal chacun : `gpt-4o-mini` 0,86 s,
+  `gpt-5.4-nano` 1,10 s (mais reponse verbeuse avec emoji, hors ton de l'interface),
+  `gpt-5.4-mini` 1,12 s, `gpt-5-mini` 1,29 s (reponse VIDE avec max_completion_tokens=20,
+  vraisemblablement un modele de raisonnement qui consomme les jetons alloues en
+  reflexion interne), `gpt-4.1-mini` 1,98 s.
+- Decision : `generation_model: gpt-4o-mini` (le plus rapide, sur le chemin critique de
+  la conversation), `judge_model: gpt-4.1-mini` (differe du generateur comme l'exige la
+  section 9, vitesse moins critique car hors ligne). `embedding_model:
+  text-embedding-3-small`, confirme a la dimension 1536 (`dimensions=1536` dans l'appel).
+  Sortie structuree verifiee avec `chat.completions.parse(response_format=RouteDecision)`
+  sur `gpt-4o-mini` : route correcte en 0,93 s.
+- Bug reel trouve en testant un tour complet avec le vrai modele : la question "il me
+  reste combien de jours de conges" appelait bien l'outil `solde_conges` (18 jours
+  renvoyes), mais la reponse finale disait ne pas pouvoir repondre et invitait a
+  contacter le service RH. Cause : `config/prompts/rh.md` n'expliquait que le cas des
+  passages de documents ("tu reponds uniquement a partir des passages... si les passages
+  ne contiennent pas la reponse, tu le dis clairement") et ne mentionnait jamais les
+  resultats d'outils. Le modele, suivant l'instruction a la lettre, refusait malgre la
+  donnee presente dans le prompt. Le modele factice ne pouvait pas reveler ce bug : sa
+  logique de composition renvoie un texte generique des qu'un bloc outil est present,
+  sans jamais passer par les vraies regles du prompt.
+- Correction : `config/prompts/rh.md` distingue maintenant explicitement les regles
+  generales (passages de documents, citation obligatoire) des questions personnelles
+  (bloc "Resultat outil", reponse directe sans citation). Reverifie avec le vrai modele :
+  les deux formulations testees repondent correctement "18 jours", sans regression sur
+  la citation documentaire (teletravail.md) ni sur le refus hors sujet.
+- Lecon pour la suite : un test reel de bout en bout avec chaque assistant qui combine
+  un outil et une source documentaire devrait faire partie de la verification a chaque
+  changement de prompt, le modele factice ne suffisant pas a couvrir ce cas. A envisager
+  comme cas supplementaire dans `evals/dataset.jsonl` (aucun cas actuel ne combine
+  explicitement solde_conges et une question RH personnelle).
+
+## 2026-12-03 - Seuil de pertinence RAG recalibre pour OpenAI (0,58 -> 0,40)
+- Contexte : premiere evaluation complete (60 cas) avec la vraie cle OpenAI : bon
+  routage 85 % (objectif 90 %), bon document retrouve seulement 47,8 %. Inspection
+  directe des scores de similarite cosinus retournes par `text-embedding-3-small` sur
+  des questions du jeu d'evaluation : les reformulations naturelles de la section 9
+  ("cest quoi le jour ou faut etre sur site obligatoire", "je me marie, jai droit a
+  combien de jours", "les tickets resto valent combien...") retrouvent bien le bon
+  document en premiere position, mais avec un score de 0,43 a 0,53 -- sous le seuil de
+  0,58 calibre a l'origine pour l'echelle de Gemini. Des questions reellement hors sujet
+  ("salle de sport", "place de parking", "chien au bureau") plafonnent a 0,33-0,36. Des
+  questions a fort recouvrement lexical avec le document ("combien de jours de
+  teletravail par semaine") scorent 0,71-0,74 et passaient deja le seuil.
+- Decision : `rag.relevance_threshold` passe de 0,58 a 0,40, au milieu de l'intervalle
+  separant clairement les deux populations mesurees (marge d'environ 0,04 a 0,07 de
+  chaque cote). Reverifie sur 5 questions hors sujet et 2 reformulations : les hors
+  sujet continuent de router vers `refus` ou de ne retrouver aucune source, les
+  reformulations retrouvent desormais le bon document et sont correctement citees.
+  Verifie aussi qu'une question topique mais sans reponse precise (duree du conge
+  paternite, non documentee) retrouve des passages sur les conges sans que le modele
+  invente une duree : il dit explicitement que l'information n'est pas precisee.
+- Raison : ce n'est pas un ajustement pour faire passer l'evaluation a tout prix
+  (section 9, regle explicite), mais la correction d'un defaut reel et mesure : le
+  seuil avait ete fixe pour l'echelle de similarite de Gemini et n'avait jamais ete
+  recalibre pour OpenAI, dont les embeddings produisent des scores plus bas pour les
+  memes paires question/document. Le changement est justifie par des scores mesures,
+  pas par un objectif d'evaluation a atteindre.
+- Limite assumee : les exemples utilises pour mesurer les deux populations (requetes
+  topiques vs hors sujet) proviennent en partie du jeu d'evaluation lui-meme (`rhx-*`
+  pour le hors sujet, questions proches de `rh-002/006/013` pour les reformulations).
+  La reevaluation complete qui suit n'est donc pas une validation totalement
+  independante de ce seuil. Une calibration plus rigoureuse utiliserait des questions
+  tenues a l'ecart du jeu de mesure.

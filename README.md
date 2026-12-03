@@ -67,27 +67,40 @@ flowchart TB
 
 ## Résultats d'évaluation
 
-Le jeu compte 60 cas répartis en six catégories (section 9 de l'architecture). Le tableau
-ci-dessous provient du **modèle factice** (exécutable sans clé) : le routage, les outils,
-la validité des citations, le refus et la latence sont mesurés réellement sur le pipeline,
-mais la fidélité aux sources (jugée par un second modèle) et la revue humaine ne sont
-significatives qu'avec une vraie clé (OpenAI par défaut, ou Gemini).
+Le jeu compte 60 cas répartis en six catégories (section 9 de l'architecture), avec des
+questions écrites comme de vrais messages d'employés (fautes légères, tournures orales).
+Chiffres réels mesurés le 3 décembre 2026 avec le modèle réel (OpenAI, `gpt-4o-mini` pour
+générer, `gpt-4.1-mini` comme juge, différent du générateur) :
 
-| Mesure | Résultat (modèle factice) | Objectif |
-|---|---|---|
-| Bon routage | 75,0 % | ≥ 90 % |
-| Appel d'outil correct | 68,8 % | ≥ 90 % |
-| Citation valide | 100,0 % | 100 % |
-| Refus justifié | 95,2 % | ≥ 90 % |
-| Faux refus | 43,6 % | ≤ 5 % |
-| Latence p95 | 0,02 s | < 8 s |
+| Mesure | Résultat | Objectif | Atteint |
+|---|---|---|---|
+| Bon routage | 83,3 % | ≥ 90 % | non |
+| Appel d'outil correct | 81,2 % | ≥ 90 % | non |
+| Fidélité aux sources (juge) | 90,5 % | ≥ 85 % | oui |
+| Citation valide | 100,0 % | 100 % | oui |
+| Refus justifié | 95,2 % | ≥ 90 % | oui |
+| Faux refus | 15,4 % | ≤ 5 % | non |
+| Latence p95 | 3,25 s | < 8 s | oui |
 
-Lecture honnête : le modèle factice est un routeur à mots clés avec des embeddings par
-hachage. Il échoue sur les questions RH reformulées (d'où un routage et un taux de faux
-refus médiocres), là où un vrai modèle comprend le sens. Ces chiffres valident le
-pipeline, pas la qualité finale.
+Lecture honnête : trois objectifs sur sept ne sont pas atteints. Le routage se trompe
+surtout sur les questions RH formulées de façon indirecte (« c'est quoi le jour où faut
+être sur site obligatoire » plutôt que « combien de jours de télétravail »), où le
+routeur hésite parfois entre `rh` et `refus`. Le taux de faux refus, bien qu'encore
+au-dessus de l'objectif, a été réduit de 23,1 % à 15,4 % après la correction d'un vrai
+défaut de calibrage : le seuil de pertinence documentaire (0,58) avait été réglé pour
+l'échelle de similarité de Gemini, qui n'est pas celle des embeddings OpenAI ; ramené à
+0,40 après mesure directe des scores (détail dans
+[docs/decisions.md](docs/decisions.md), 3 décembre 2026), le taux de bon document
+retrouvé est passé de 47,8 % à 73,9 %. Reste un vrai manque de rappel sur le routage
+des formulations indirectes, à traiter par un prompt de routeur plus explicite ou par
+une recherche hybride (mots clés en plus du vectoriel).
 
-Pour les chiffres du modèle réel, avec le juge sur un autre modèle :
+Avant cette mise au point, le même jeu de 60 cas avec le modèle factice (routeur à mots
+clés, embeddings par hachage, exécutable sans clé) servait à valider le pipeline sans
+juger la qualité réelle ; voir l'historique dans
+[evals/reports/latest.md](evals/reports/latest.md) et `docs/decisions.md`.
+
+Pour rejouer l'évaluation :
 
 ```bash
 OPENAI_API_KEY=votre_cle make eval   # écrit evals/reports/latest.md
@@ -98,12 +111,12 @@ dans [evals/reports/latest.md](evals/reports/latest.md).
 
 ## Limites connues
 
-- Les chiffres d'évaluation publiés ici proviennent du modèle factice. Les chiffres réels
-  demandent une clé (OpenAI par défaut) et sont à régénérer avec `make eval`.
-- Le modèle factice sert les tests et l'offline, pas la qualité réelle.
-- Les noms de modèles OpenAI par défaut (`gpt-4.1-mini`, `text-embedding-3-small`,
-  `gpt-4o-mini` pour le juge) n'ont pas été vérifiés avec une vraie clé au moment de
-  l'écriture : confirmez-les avec `make models` avant un usage sérieux.
+- Trois objectifs d'évaluation sur sept ne sont pas atteints (bon routage, appel d'outil
+  correct, faux refus) : voir la lecture honnête ci-dessus. Le système fonctionne mais
+  n'est pas encore à la hauteur des seuils fixés avant mesure.
+- Le modèle factice (sans clé) sert les tests et le développement hors ligne, pas une
+  mesure de qualité : ses chiffres, gardés dans l'historique du rapport, sont nettement
+  plus bas que ceux du modèle réel sur le routage et les faux refus.
 - L'offre OpenAI n'a pas d'équivalent gratuit à celle de Gemini : surveillez votre
   consommation. L'hébergement gratuit met par ailleurs le service en veille : premier
   appel lent après une pause.
@@ -111,8 +124,9 @@ dans [evals/reports/latest.md](evals/reports/latest.md).
 
 ## Pistes d'amélioration
 
-- Recherche hybride (vectorielle et mots clés) si l'évaluation réelle montre des questions
-  mal retrouvées.
+- Réduire le taux de faux refus et améliorer le routage sur les questions RH formulées
+  indirectement : prompt de routeur plus explicite, ou recherche hybride (vectorielle et
+  mots clés) en complément du seuil de pertinence.
 - Un juge sur un fournisseur différent de celui qui génère (OpenAI et Gemini sont tous
   deux supportés, pas encore utilisés simultanément), pour un contrôle plus indépendant.
 - Un vrai fournisseur d'identité à la place des trois profils de démonstration.

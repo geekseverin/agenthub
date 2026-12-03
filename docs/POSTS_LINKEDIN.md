@@ -35,7 +35,7 @@ déterministe derrière cette interface. Astuce utile, ses embeddings utilisent 
 de mots, donc deux textes qui partagent du vocabulaire obtiennent des vecteurs proches.
 La recherche documentaire fonctionne vraiment, hors ligne.
 
-Le chiffre : 37 tests unitaires et d'intégration tournent sans réseau ni clé, routeur,
+Le chiffre : 40 tests unitaires et d'intégration tournent sans réseau ni clé, routeur,
 outils et gardes compris. La clé n'est requise que pour la commande d'évaluation.
 
 La leçon : la testabilité se décide dans l'architecture, pas après coup.

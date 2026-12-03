@@ -183,7 +183,11 @@ def write_report(outcome: Outcome) -> None:
     m = outcome.metrics
 
     out: list[str] = ["# Rapport d'evaluation\n"]
-    mode = "modele factice (deterministe, hors ligne)" if outcome.fake else "modele reel Gemini"
+    mode = (
+        "modele factice (deterministe, hors ligne)"
+        if outcome.fake
+        else f"modele reel ({config.llm.provider})"
+    )
     out.append(f"- Date : {datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')}")
     out.append(f"- Mode : {mode}")
     out.append(f"- Sous-ensemble : {outcome.subset} ({len(rows)} cas)")
@@ -195,7 +199,8 @@ def write_report(outcome: Outcome) -> None:
             "> Attention : rapport produit avec le modele factice. Le routage, les outils, la "
             "validite des citations, le refus et la latence sont mesures reellement sur le "
             "pipeline ; la fidelite (juge LLM) et la revue humaine ne sont significatives qu'avec "
-            "la vraie cle. Lancez `make eval` avec `GEMINI_API_KEY` pour les chiffres reels.\n"
+            f"la vraie cle du fournisseur configure (`{config.llm.provider}`). "
+            "Lancez `make eval` avec `OPENAI_API_KEY` ou `GEMINI_API_KEY`.\n"
         )
 
     out.append("## Mesures\n")

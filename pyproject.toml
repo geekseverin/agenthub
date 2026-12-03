@@ -84,6 +84,6 @@ addopts = "-q --strict-markers"
 markers = [
     "integration: tests qui touchent une base PostgreSQL de test",
     "e2e: tests de navigateur Playwright",
-    "live_llm: tests qui appellent le vrai modele Gemini (jamais en CI)",
+    "live_llm: tests qui appellent le vrai fournisseur de modele (jamais en CI)",
 ]
 filterwarnings = ["ignore::DeprecationWarning"]

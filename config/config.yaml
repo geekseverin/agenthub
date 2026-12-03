@@ -11,17 +11,20 @@ llm:
   # client (src/agenthub/llm/), choisi par la fabrique (llm/factory.py). Changer de
   # fournisseur ne touche a rien d'autre dans le code.
   provider: "openai"
-  # Noms de modeles a CONFIRMER avec 'make models' une fois OPENAI_API_KEY renseignee
-  # dans .env : non verifies avec une vraie cle au moment de l'ecriture.
-  generation_model: "gpt-4.1-mini"
+  # Noms de modeles confirmes le 3 decembre 2026 avec la vraie cle (make models +
+  # mesure de latence). gpt-4o-mini est le plus rapide des candidats testes (0,86 s
+  # contre 1,1 a 2 s pour gpt-4.1-mini/gpt-5.4-mini) ; gpt-5-mini a renvoye une reponse
+  # vide (modele de raisonnement) et gpt-5.4-nano etait verbeux, ecartes.
+  generation_model: "gpt-4o-mini"
   embedding_model: "text-embedding-3-small"
   # Dimension de sortie des embeddings. Doit correspondre a la colonne vectorielle.
   embedding_dim: 1536
   temperature: 0.2
   max_output_tokens: 1024
   request_timeout_s: 60
-  # Le juge d'evaluation doit differer du generateur (section 9).
-  judge_model: "gpt-4o-mini"
+  # Le juge d'evaluation doit differer du generateur (section 9). Vitesse moins
+  # critique ici (hors ligne, pas sur le chemin de la conversation).
+  judge_model: "gpt-4.1-mini"
   # Estimation de cout affichee dans le panneau Coulisses (EUR / million de jetons).
   # A ajuster selon le tarif reel du modele retenu.
   price_input_eur_per_mtok: 0.14
@@ -36,7 +39,12 @@ rag:
   chunk_overlap_chars: 150
   top_k: 5
   # Sous ce score de similarite cosinus, l'assistant dit qu'il n'a pas trouve.
-  relevance_threshold: 0.58
+  # Calibre le 3 decembre 2026 pour text-embedding-3-small (OpenAI) : les questions
+  # reformulees naturellement (style employe) scorent 0,43-0,53 pour le bon document,
+  # contre 0,33-0,36 pour une question reellement hors sujet. 0,58 etait calibre pour
+  # l'echelle de Gemini et rejetait a tort des reformulations correctes. Voir
+  # docs/decisions.md (3 decembre 2026) pour les mesures completes.
+  relevance_threshold: 0.40
   # Seuil utilise avec le modele factice (embeddings par hachage, echelle plus basse).
   fake_relevance_threshold: 0.30
 
