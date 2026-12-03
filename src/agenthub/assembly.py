@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -91,10 +92,11 @@ def build_context(settings: Settings, config: AppConfig, *, cache_llm: bool = Fa
         checkpointer: Any = InMemorySaver(serde=serde)
     else:
         from agenthub.db.engine import make_pool
-        from agenthub.db.schema import create_schema
+        from agenthub.db.schema import create_schema, get_index_meta
         from agenthub.rag.pg_store import PgDocumentStore
 
         create_schema(settings.database_url, config.llm.embedding_dim)
+        _verifier_index(settings.database_url, config, get_index_meta)
         vector_pool = make_pool(settings.database_url, with_vector=True)
         repo_pool = make_pool(settings.database_url)
         cp_pool = make_pool(settings.database_url, autocommit=True)
@@ -136,6 +138,29 @@ def build_context(settings: Settings, config: AppConfig, *, cache_llm: bool = Fa
         graph=graph,
         _closers=closers,
     )
+
+
+def _verifier_index(
+    database_url: str, config: AppConfig, get_meta: Callable[[str], dict[str, str]]
+) -> None:
+    """Alerte si l'index a ete construit avec un autre modele d'embeddings que celui
+    configure : les vecteurs seraient incoherents et la recherche ne trouverait rien."""
+    meta = get_meta(database_url)
+    stocke = meta.get("embedding_model")
+    attendu = config.llm.embedding_model
+    if stocke is None:
+        log.warning(
+            "index_absent",
+            message="Aucun index trouve. Lancez 'make index' avant d'utiliser l'application.",
+        )
+    elif stocke != attendu:
+        log.warning(
+            "index_perime",
+            modele_index=stocke,
+            modele_configure=attendu,
+            message="L'index a ete construit avec un autre modele d'embeddings. "
+            "La recherche documentaire sera incoherente. Relancez 'make index'.",
+        )
 
 
 def _seeded_memory_repo() -> InMemorySiRepository:

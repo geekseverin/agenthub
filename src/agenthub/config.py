@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Role = Literal["employe", "sav", "it_admin"]
-Route = Literal["rh", "commandes", "it", "refus"]
+Route = Literal["rh", "commandes", "it", "accueil", "refus"]
 Provider = Literal["gemini", "openai"]
 
 
@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     backend: Literal["postgres", "memory"] = Field(default="postgres", alias="AGENTHUB_BACKEND")
     log_level: str = Field(default="info", alias="AGENTHUB_LOG_LEVEL")
     mlflow_tracking_uri: str = Field(default="sqlite:///mlflow.db", alias="MLFLOW_TRACKING_URI")
+    # En production (ex. Render), amorce la base au demarrage si elle est vide :
+    # charge les donnees fictives et indexe les documents. A activer une fois.
+    bootstrap: bool = Field(default=False, alias="AGENTHUB_BOOTSTRAP")
 
     def api_key_for(self, provider: Provider) -> str:
         """Cle d'API du fournisseur configure."""

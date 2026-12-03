@@ -1,0 +1,38 @@
+# Blueprint Render : https://render.com/docs/blueprint-spec
+# Deploie l'image Docker AgentHub et une base PostgreSQL. Il reste une seule valeur a
+# saisir a la main : OPENAI_API_KEY (secret). Voir docs/DEPLOIEMENT.md.
+#
+# Au premier demarrage, AGENTHUB_BOOTSTRAP=true charge les donnees fictives et indexe
+# les documents (un appel d'embeddings OpenAI, une seule fois).
+
+databases:
+  - name: agenthub-db
+    plan: free
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: agenthub
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: agenthub-db
+          property: connectionString
+      - key: AGENTHUB_BACKEND
+        value: postgres
+      - key: AGENTHUB_LLM_MODE
+        value: auto
+      - key: AGENTHUB_BOOTSTRAP
+        value: "true"
+      - key: AGENTHUB_LOG_LEVEL
+        value: info
+      - key: MLFLOW_TRACKING_URI
+        value: sqlite:///mlflow.db
+      # A saisir dans le tableau de bord Render (secret, jamais versionne) :
+      - key: OPENAI_API_KEY
+        sync: false

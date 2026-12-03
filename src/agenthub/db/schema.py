@@ -50,6 +50,13 @@ CREATE TABLE IF NOT EXISTS passages (
     embedding vector({dim}) NOT NULL
 );
 CREATE INDEX IF NOT EXISTS passages_collection_idx ON passages (collection);
+
+-- Trace du modele d'embeddings utilise pour l'index, pour detecter un index perime
+-- (ex. index construit avec Gemini puis requetes avec OpenAI : vecteurs incoherents).
+CREATE TABLE IF NOT EXISTS index_meta (
+    cle text PRIMARY KEY,
+    valeur text NOT NULL
+);
 """
 
 
@@ -59,3 +66,24 @@ def create_schema(conn_str: str, embedding_dim: int) -> None:
         conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
         conn.execute(_TABLES)
         conn.execute(_PASSAGES.format(dim=embedding_dim))
+
+
+def set_index_meta(conn_str: str, embedding_model: str, embedding_dim: int) -> None:
+    """Enregistre le modele d'embeddings qui a servi a construire l'index."""
+    with psycopg.connect(conn_str, autocommit=True) as conn:
+        conn.execute(
+            "INSERT INTO index_meta (cle, valeur) VALUES ('embedding_model', %s), "
+            "('embedding_dim', %s) "
+            "ON CONFLICT (cle) DO UPDATE SET valeur = EXCLUDED.valeur",
+            (embedding_model, str(embedding_dim)),
+        )
+
+
+def get_index_meta(conn_str: str) -> dict[str, str]:
+    """Lit les metadonnees de l'index. Dictionnaire vide si l'index n'existe pas."""
+    try:
+        with psycopg.connect(conn_str, autocommit=True, connect_timeout=3) as conn:
+            rows = conn.execute("SELECT cle, valeur FROM index_meta").fetchall()
+        return {str(k): str(v) for k, v in rows}
+    except Exception:
+        return {}

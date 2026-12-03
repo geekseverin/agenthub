@@ -517,7 +517,7 @@ function showFatal(msg) {
 }
 function setAssistantTag(route) {
   const tag = $("#assistant-tag");
-  if (route === "refus") {
+  if (route === "refus" || route === "accueil") {
     tag.hidden = true;
     return;
   }
@@ -525,7 +525,13 @@ function setAssistantTag(route) {
   $("span", tag).textContent = routeLabel(route);
 }
 function routeLabel(r) {
-  return { rh: "Ressources humaines", commandes: "Commandes", it: "Support informatique", refus: "Hors périmètre" }[r] || r;
+  return {
+    rh: "Ressources humaines",
+    commandes: "Commandes",
+    it: "Support informatique",
+    accueil: "Accueil",
+    refus: "Hors périmètre",
+  }[r] || r;
 }
 function autoGrow() {
   input.style.height = "auto";

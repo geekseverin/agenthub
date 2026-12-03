@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from agenthub.api.auth import RateLimiter
 from agenthub.api.routes import router
 from agenthub.assembly import PROJECT_ROOT, build_context
+from agenthub.bootstrap import bootstrap_if_needed
 from agenthub.config import get_config, get_settings
 from agenthub.graph.engine import Engine
 from agenthub.logging_setup import configure_logging, get_logger
@@ -26,6 +27,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     config = get_config()
     configure_logging(settings.log_level)
     init_tracing(settings.mlflow_tracking_uri)
+    bootstrap_if_needed(settings, config)
     context = build_context(settings, config)
     app.state.context = context
     app.state.engine = Engine(context.graph)

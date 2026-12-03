@@ -9,7 +9,12 @@ from langgraph.graph import END, START, StateGraph
 
 from agenthub.config import AssistantConfig
 from agenthub.graph.assistants import make_assistant_node
-from agenthub.graph.nodes import make_hitl_node, make_output_guard_node, make_refus_node
+from agenthub.graph.nodes import (
+    make_accueil_node,
+    make_hitl_node,
+    make_output_guard_node,
+    make_refus_node,
+)
 from agenthub.graph.router import make_input_guard_node, make_router_node, route_selector
 from agenthub.graph.state import HubState
 from agenthub.llm.base import LLMClient
@@ -41,6 +46,7 @@ def build_graph(
         "garde_entree": make_input_guard_node(max_chars),
         "routeur": make_router_node(llm, prompts["router"], assistants),
         "refus": make_refus_node(),
+        "accueil": make_accueil_node(),
         "hitl": make_hitl_node(registry, repo_factory),
         "garde_sortie": make_output_guard_node(),
     }
@@ -56,12 +62,19 @@ def build_graph(
     g.add_conditional_edges(
         "routeur",
         route_selector,
-        {"rh": "rh", "commandes": "commandes", "it": "it", "refus": "refus"},
+        {
+            "rh": "rh",
+            "commandes": "commandes",
+            "it": "it",
+            "accueil": "accueil",
+            "refus": "refus",
+        },
     )
     g.add_edge("rh", "garde_sortie")
     g.add_edge("commandes", "garde_sortie")
     g.add_conditional_edges("it", _it_selector, {"hitl": "hitl", "garde_sortie": "garde_sortie"})
     g.add_edge("hitl", "garde_sortie")
     g.add_edge("refus", "garde_sortie")
+    g.add_edge("accueil", "garde_sortie")
     g.add_edge("garde_sortie", END)
     return g.compile(checkpointer=checkpointer)

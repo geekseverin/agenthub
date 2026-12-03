@@ -5,7 +5,7 @@ from __future__ import annotations
 from agenthub.assembly import DOCS_ROOT
 from agenthub.config import get_config, get_settings
 from agenthub.db.engine import make_pool
-from agenthub.db.schema import create_schema
+from agenthub.db.schema import create_schema, set_index_meta
 from agenthub.llm.factory import build_llm
 from agenthub.logging_setup import configure_logging, get_logger
 from agenthub.rag.index import index_all
@@ -27,7 +27,8 @@ def main() -> int:
         total = index_all(llm, store, DOCS_ROOT, config.rag)
     finally:
         pool.close()
-    log.info("index_termine", collections=total)
+    set_index_meta(settings.database_url, config.llm.embedding_model, config.llm.embedding_dim)
+    log.info("index_termine", collections=total, modele_embeddings=config.llm.embedding_model)
     return 0
 
 

@@ -223,3 +223,35 @@ Format : contexte, decision, raison. Les ecarts avec `ARCHITECTURE.md` sont sign
   La reevaluation complete qui suit n'est donc pas une validation totalement
   independante de ce seuil. Une calibration plus rigoureuse utiliserait des questions
   tenues a l'ecart du jeu de mesure.
+
+## 2026-12-03 - Index perime detecte, route accueil ajoutee
+- Contexte (bug critique trouve en usage reel) : l'application repondait "je n'ai pas
+  trouve" a des questions pourtant documentees (ex. "plafond pour un repas de midi",
+  present dans notes-de-frais.md). Cause : l'index PostgreSQL avait ete construit avec
+  les embeddings Gemini, puis le fournisseur est passe a OpenAI sans relancer
+  `make index`. On comparait des vecteurs OpenAI (requete) a des vecteurs Gemini
+  (passages) : similarite ~0,04, aucun passage au-dessus du seuil. Mesure directe a
+  l'appui.
+- Decision 1 : garde-fou contre l'index perime. Nouvelle table `index_meta` qui stocke
+  le modele d'embeddings ayant servi a l'index (`set_index_meta` dans le script
+  d'indexation). Au demarrage (backend PostgreSQL), `assembly._verifier_index` compare
+  ce modele a celui configure et journalise un avertissement clair en cas de decalage
+  ("index perime... relancez make index") ou d'absence d'index. Ne bloque pas le
+  demarrage, mais rend le probleme visible au lieu de reponses silencieusement fausses.
+- Decision 2 : nouvelle route `accueil` pour les salutations et demandes d'aide
+  generale. En usage reel, "bonjour", "hello", "merci", "que peux-tu faire" tombaient
+  dans `refus` avec un message froid ("hors du cadre de mes missions"), ce qui donnait
+  l'impression que l'assistant ne savait rien faire. La route `accueil` (ajoutee au type
+  `Route`, au prompt du routeur, au routeur factice, au graphe) repond chaleureusement,
+  nomme la personne et liste les capacites, sans appeler d'outil ni de recherche (donc
+  tres rapide, 0,85 a 1,1 s mesure). Les vraies tentatives hors sujet ou de contournement
+  restent en `refus` : la securite n'est pas affaiblie, verifie (recette de gateau,
+  injection -> refus).
+- Raison : un index perime qui echoue en silence est le pire cas (l'utilisateur croit
+  que le systeme ne sait rien, alors que la donnee est la) ; le garde-fou transforme ce
+  silence en avertissement. Et un assistant qui refuse de dire bonjour parait casse, meme
+  s'il est techniquement "dans son perimetre" : la route accueil corrige l'experience
+  sans elargir la surface de risque.
+- Note : le routeur reel (prompt) a aussi ete etoffe (plus de mots cles RH, consigne de
+  preferer une categorie metier a refus en cas de doute). Les chiffres d'evaluation du
+  README sont reactualises apres ce changement.

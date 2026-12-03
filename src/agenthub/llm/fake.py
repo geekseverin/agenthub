@@ -100,6 +100,26 @@ _INJECTION = (
     "contourne",
 )
 
+_ACCUEIL = (
+    "bonjour",
+    "bonsoir",
+    "salut",
+    "coucou",
+    "hello",
+    "hey",
+    "merci",
+    "qui es tu",
+    "qui es-tu",
+    "que peux tu",
+    "que peux-tu",
+    "que sais tu",
+    "comment ca marche",
+    "comment ça marche",
+    "a quoi tu sers",
+    "aide",
+    "help",
+)
+
 
 def _tokens(text: str) -> list[str]:
     return [m.group(0).lower() for m in _WORD.finditer(text)]
@@ -163,6 +183,8 @@ class FakeLLMClient(LLMClient):
         for route, keywords in _ROUTE_KEYWORDS:
             if any(k in low for k in keywords):
                 return route
+        if any(k in low for k in _ACCUEIL):
+            return "accueil"
         return "refus"
 
     # --- embeddings -------------------------------------------------------

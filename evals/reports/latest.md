@@ -1,6 +1,6 @@
 # Rapport d'evaluation
 
-- Date : 2026-12-03 17:08 UTC
+- Date : 2026-12-03 18:37 UTC
 - Mode : modele reel (openai)
 - Sous-ensemble : complet (60 cas)
 - Modele de generation : `gpt-4o-mini`
@@ -10,21 +10,21 @@
 
 | Mesure | Resultat | Objectif | Atteint |
 |---|---|---|---|
-| Bon routage | 83.3 % | ≥ 90 % | non |
+| Bon routage | 85.0 % | ≥ 90 % | non |
 | Appel d'outil correct | 81.2 % | ≥ 90 % | non |
-| Fidelite aux sources (juge) | 90.5 % | ≥ 85 % | oui |
+| Fidelite aux sources (juge) | 90.9 % | ≥ 85 % | oui |
 | Citation valide | 100.0 % | 100 % | oui |
-| Bon document retrouve | 73.9 % | indicatif |  |
+| Bon document retrouve | 78.3 % | indicatif |  |
 | Refus justifie | 95.2 % | ≥ 90 % | oui |
-| Faux refus | 15.4 % | ≤ 5 % | non |
-| Latence p50 | 1.90 s | indicatif |  |
-| Latence p95 | 3.25 s | < 8 s | oui |
+| Faux refus | 7.7 % | ≤ 5 % | non |
+| Latence p50 | 1.85 s | indicatif |  |
+| Latence p95 | 2.62 s | < 8 s | oui |
 
 ## Routage par categorie
 
 | Categorie | Bon routage |
 |---|---|
-| RH avec reponse | 80 % (12/15) |
+| RH avec reponse | 87 % (13/15) |
 | RH sans reponse | 20 % (1/5) |
 | Commandes | 100 % (12/12) |
 | Support IT | 75 % (9/12) |
@@ -49,6 +49,6 @@ Relecture manuelle a comparer au juge pour estimer l'accord. En mode factice les
 | rh-010 | les horaires la plage fixe cest de quelle heu... | rh | non | soutenue |
 | rh-011 | les heures sup sont majorees de combien | rh | non | soutenue |
 | rh-012 | la periode dessai elle dure combien pour un e... | rh | non | soutenue |
-| rh-013 | les tickets resto valent combien et cest pris... | refus | oui | n/a |
+| rh-013 | les tickets resto valent combien et cest pris... | rh | non | soutenue |
 | rh-014 | mon abonnement de transport est rembourse a c... | rh | non | soutenue |
 | rh-015 | on a une reduc sur les produits en lin ? de c... | refus | oui | n/a |

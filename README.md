@@ -74,31 +74,28 @@ générer, `gpt-4.1-mini` comme juge, différent du générateur) :
 
 | Mesure | Résultat | Objectif | Atteint |
 |---|---|---|---|
-| Bon routage | 83,3 % | ≥ 90 % | non |
+| Bon routage | 85,0 % | ≥ 90 % | non |
 | Appel d'outil correct | 81,2 % | ≥ 90 % | non |
-| Fidélité aux sources (juge) | 90,5 % | ≥ 85 % | oui |
+| Fidélité aux sources (juge) | 90,9 % | ≥ 85 % | oui |
 | Citation valide | 100,0 % | 100 % | oui |
 | Refus justifié | 95,2 % | ≥ 90 % | oui |
-| Faux refus | 15,4 % | ≤ 5 % | non |
-| Latence p95 | 3,25 s | < 8 s | oui |
+| Faux refus | 7,7 % | ≤ 5 % | non |
+| Latence p95 | 2,62 s | < 8 s | oui |
 
-Lecture honnête : trois objectifs sur sept ne sont pas atteints. Le routage se trompe
-surtout sur les questions RH formulées de façon indirecte (« c'est quoi le jour où faut
-être sur site obligatoire » plutôt que « combien de jours de télétravail »), où le
-routeur hésite parfois entre `rh` et `refus`. Le taux de faux refus, bien qu'encore
-au-dessus de l'objectif, a été réduit de 23,1 % à 15,4 % après la correction d'un vrai
-défaut de calibrage : le seuil de pertinence documentaire (0,58) avait été réglé pour
-l'échelle de similarité de Gemini, qui n'est pas celle des embeddings OpenAI ; ramené à
-0,40 après mesure directe des scores (détail dans
-[docs/decisions.md](docs/decisions.md), 3 décembre 2026), le taux de bon document
-retrouvé est passé de 47,8 % à 73,9 %. Reste un vrai manque de rappel sur le routage
-des formulations indirectes, à traiter par un prompt de routeur plus explicite ou par
-une recherche hybride (mots clés en plus du vectoriel).
+Lecture honnête : trois objectifs sur sept ne sont pas atteints, mais de peu. Deux vrais
+défauts ont été trouvés et corrigés en testant avec le modèle réel. Un seuil de pertinence
+documentaire réglé pour l'échelle de Gemini (0,58), inadapté aux embeddings OpenAI :
+ramené à 0,40 après mesure directe des scores, le bon document retrouvé est passé de
+47,8 % à 78,3 %. Un routeur et des prompts d'assistant trop prudents, qui renvoyaient
+vers `refus` des questions RH formulées indirectement : après un prompt de routeur plus
+explicite, le faux refus est tombé de 23,1 % à 7,7 %. Détail des deux corrections et des
+chiffres intermédiaires dans [docs/decisions.md](docs/decisions.md) (3 décembre 2026).
+Ce qui reste : le routage (85 %) et l'appel d'outil (81 %) ratent encore l'objectif de
+90 %, surtout sur des formulations très indirectes ; une recherche hybride (mots clés en
+plus du vectoriel) est la prochaine piste.
 
-Avant cette mise au point, le même jeu de 60 cas avec le modèle factice (routeur à mots
-clés, embeddings par hachage, exécutable sans clé) servait à valider le pipeline sans
-juger la qualité réelle ; voir l'historique dans
-[evals/reports/latest.md](evals/reports/latest.md) et `docs/decisions.md`.
+Le même jeu de 60 cas tourne aussi avec le modèle factice (routeur à mots clés, embeddings
+par hachage, exécutable sans clé) pour valider le pipeline sans juger la qualité réelle.
 
 Pour rejouer l'évaluation :
 

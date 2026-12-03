@@ -21,53 +21,46 @@ Base PostgreSQL avec l'extension pgvector :
 - Supabase, offre gratuite : 500 Mo, pgvector inclus, projet en pause après une semaine
   d'inactivité. Bonne alternative.
 
-Choix retenu : **Render** pour le conteneur et **Neon** pour la base. Les deux ont une
-offre gratuite réelle, et l'application ne parle à la base que par la variable
-`DATABASE_URL`, ce qui rend le changement d'hébergeur simple.
+Choix retenu : **Render** pour le conteneur et sa base PostgreSQL managée. L'application
+ne parle à la base que par la variable `DATABASE_URL`, ce qui rend le changement
+d'hébergeur simple (Neon reste une alternative, voir plus bas).
 
-## Ce que vous devez faire à la main
+## Déploiement guidé par le blueprint (le plus simple)
 
-Je ne peux pas créer vos comptes. Voici le pas à pas.
+Le dépôt contient un fichier `render.yaml` qui décrit le service web et la base. Render
+le lit automatiquement et provisionne tout. Il ne reste qu'une valeur à saisir à la
+main : votre clé OpenAI.
 
-### 1. Base de données Neon
+Je ne peux pas créer votre compte Render ni y pousser à votre place. Voici le pas à pas.
 
-1. Créez un compte sur neon.tech, puis un projet (région Europe de préférence).
-2. Dans le projet, ouvrez l'onglet SQL et activez l'extension une fois :
-   `CREATE EXTENSION IF NOT EXISTS vector;` (le code la crée aussi au démarrage, mais
-   c'est plus sûr de l'avoir fait).
-3. Copiez la chaîne de connexion (format `postgresql://utilisateur:motdepasse@hote/db`).
-   Gardez l'option `sslmode=require` si elle est proposée.
+1. **Clé OpenAI** : sur platform.openai.com, créez une clé d'API. Ne la mettez jamais
+   dans le dépôt. Pensez à définir une limite de dépense mensuelle sur votre compte
+   OpenAI : l'URL publique utilisera votre clé (voir l'avertissement coût plus bas).
+2. **Compte Render** : créez un compte sur render.com et connectez votre compte GitHub.
+3. **Nouveau Blueprint** : dans Render, « New » puis « Blueprint », sélectionnez le dépôt
+   `agenthub`. Render lit `render.yaml`, crée le service web Docker et la base PostgreSQL,
+   et câble `DATABASE_URL` tout seul.
+4. **Clé secrète** : Render demande la seule variable marquée `sync: false`. Collez votre
+   `OPENAI_API_KEY`.
+5. **Déployez.** Au premier démarrage, comme `AGENTHUB_BOOTSTRAP=true`, l'application
+   charge seule les données fictives et indexe les documents (un appel d'embeddings
+   OpenAI, une seule fois). Aucune commande manuelle à lancer.
+6. Vérifiez que l'interface répond sur l'URL publique fournie par Render, puis que
+   `/health` renvoie `{"status":"ok"}`.
 
-### 2. Clé Gemini
+Si la base PostgreSQL de Render n'a pas l'extension `pgvector`, remplacez-la par une base
+**Neon** (neon.tech, gratuit, pgvector inclus, sans carte) : créez-y un projet, lancez
+une fois `CREATE EXTENSION IF NOT EXISTS vector;`, copiez la chaîne de connexion et
+mettez-la dans `DATABASE_URL` côté Render à la place de la base managée.
 
-1. Sur aistudio.google.com, créez une clé d'API Gemini.
-2. Ne la mettez jamais dans le dépôt. Elle ira dans les variables secrètes de Render.
+## Avertissement coût et sécurité
 
-### 3. Service Render
-
-1. Créez un compte sur render.com et connectez votre dépôt GitHub `agenthub`.
-2. Nouveau service web, type Docker. Render détecte le `Dockerfile`.
-3. Dans les variables d'environnement du service, ajoutez :
-   - `GEMINI_API_KEY` : votre clé (secret) ;
-   - `DATABASE_URL` : la chaîne de connexion Neon (secret) ;
-   - `AGENTHUB_BACKEND` : `postgres` ;
-   - `AGENTHUB_LLM_MODE` : `auto` ;
-   - `MLFLOW_TRACKING_URI` : `sqlite:///mlflow.db` (le suivi reste local au conteneur).
-4. Port exposé : 8000. La route de santé `/health` sert au contrôle de Render.
-5. Déployez.
-
-### 4. Charger les données la première fois
-
-Le conteneur démarre, mais la base est vide. Depuis l'onglet Shell de Render, ou en
-lançant une fois la commande dans le service, exécutez :
-
-```bash
-python -m agenthub.scripts.seed
-python -m agenthub.scripts.index
-```
-
-L'indexation appelle Gemini pour calculer les embeddings : elle consomme un peu de
-quota, une seule fois. Vérifiez ensuite que l'interface répond sur l'URL publique.
+Les trois clés de profil de démonstration (`demo-employe`, etc.) sont volontairement dans
+le dépôt pour que la démo marche sans configuration. Sur une URL publique, n'importe qui
+peut donc utiliser l'application, et chaque requête consomme votre quota OpenAI. La limite
+de débit (30 requêtes par minute et par clé, dans `config/config.yaml`) borne l'abus, mais
+ne l'empêche pas. Pour une démo à des recruteurs : définissez un plafond de dépense sur
+votre compte OpenAI, et ne laissez pas l'URL en ligne en permanence.
 
 ## Démarrage à froid
 

@@ -22,12 +22,31 @@ _REFUS = (
     "contactez l'accueil au poste 100."
 )
 
+_ACCUEIL = (
+    "Bonjour {prenom}, je suis l'assistant interne de Fibre & Terroir. Je peux vous "
+    "renseigner sur les ressources humaines (conges, teletravail, notes de frais, "
+    "reglement), suivre vos commandes, et vous aider sur l'informatique (acces, VPN, "
+    "materiel, tickets). Que puis-je faire pour vous ?"
+)
+
 
 def make_refus_node() -> Callable[[HubState], dict[str, Any]]:
     def node(state: HubState) -> dict[str, Any]:
         writer = get_stream_writer()
         answer = stream_fixed(_REFUS, writer)
         return {"answer": answer, "sources": [], "assistant": "Hors perimetre"}
+
+    return node
+
+
+def make_accueil_node() -> Callable[[HubState], dict[str, Any]]:
+    """Reponse chaleureuse aux salutations et demandes d'aide generale."""
+
+    def node(state: HubState) -> dict[str, Any]:
+        writer = get_stream_writer()
+        prenom = state["user"].nom.split()[0]
+        answer = stream_fixed(_ACCUEIL.format(prenom=prenom), writer)
+        return {"answer": answer, "sources": [], "assistant": "Accueil"}
 
     return node
 
