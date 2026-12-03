@@ -90,13 +90,16 @@ jobs:
           python-version: "3.12"
       - run: uv sync --frozen
       - name: Évaluation smoke (15 cas)
+        # Le fournisseur actif est celui de config/config.yaml (llm.provider).
+        # Les deux cles sont transmises ; seule celle du fournisseur configure compte.
         env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           AGENTHUB_BACKEND: memory
           AGENTHUB_LLM_MODE: auto
         run: |
-          if [ -z "$GEMINI_API_KEY" ]; then
-            echo "GEMINI_API_KEY absent : évaluation smoke ignorée proprement."
+          if [ -z "$OPENAI_API_KEY" ] && [ -z "$GEMINI_API_KEY" ]; then
+            echo "Aucune cle de fournisseur disponible : evaluation smoke ignoree proprement."
             exit 0
           fi
           uv run python -m evals.run_eval --smoke
